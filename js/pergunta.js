@@ -487,8 +487,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       containerEditarPergunta.innerHTML = '';
     }
 
-    // Permissão para "Editar pergunta": autor ou moderador
-    const podeEditarPergunta = usuario.papel === 'moderador' || ehMesmoAutor(usuario, perguntaAtual.autor);
+    // Permissão para "Editar pergunta": somente o autor da pergunta
+    const podeEditarPergunta = usuario.papel !== 'visitante' && ehMesmoAutor(usuario, perguntaAtual.autor);
 
     if (podeEditarPergunta) {
       // 1. Criação dinâmica do botão "Editar pergunta"
@@ -971,9 +971,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const actionsBar = document.createElement('div');
     actionsBar.className = 'response-actions-bar';
 
-    // Ações do Autor da Resposta: "Editar" e "Excluir"
+    // Ações do Autor da Resposta: "Editar" e "Excluir" (somente o autor do item)
     const ehAutorResposta = ehMesmoAutor(usuario, resp.autor);
-    const podeEditarExcluir = ehModerador || ehAutorResposta;
+    const podeEditarExcluir = !ehVisitante && ehAutorResposta;
 
     const authorActionsGroup = document.createElement('div');
     authorActionsGroup.className = 'response-author-actions';

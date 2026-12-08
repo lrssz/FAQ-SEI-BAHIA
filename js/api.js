@@ -753,7 +753,7 @@
 
   /**
    * Edita uma pergunta existente.
-   * Regras de permissão: Usuário comum edita apenas a sua própria pergunta; moderador pode editar qualquer pergunta.
+   * Regras de permissão: Apenas o autor da própria pergunta pode editá-la (moderador não edita conteúdo alheio).
    * 
    * @param {string} id 
    * @param {Object} dados
@@ -780,11 +780,10 @@
       throw new Error('Pergunta não encontrada.');
     }
 
-    const ehModerador = usuario.papel === 'moderador';
     const ehAutorPergunta = ehMesmoAutor(usuario, pergunta.autor);
 
-    if (!ehModerador && !ehAutorPergunta) {
-      throw new Error('Você só tem permissão para editar a sua própria pergunta.');
+    if (!ehAutorPergunta) {
+      throw new Error('Só o autor pode editar ou excluir este conteúdo. Use Ocultar para moderar.');
     }
 
     const tit = (titulo || '').trim();
@@ -914,7 +913,7 @@
 
   /**
    * Edita o texto de uma resposta existente.
-   * Regras de permissão: Usuário comum edita apenas a sua própria resposta; moderador pode editar qualquer resposta.
+   * Regras de permissão: Apenas o autor da própria resposta pode editá-la (moderador não edita conteúdo alheio).
    * 
    * @param {string} respostaId 
    * @param {string} texto 
@@ -946,11 +945,10 @@
       throw new Error('Resposta não encontrada.');
     }
 
-    const ehModerador = usuario.papel === 'moderador';
     const ehAutorResposta = ehMesmoAutor(usuario, resposta.autor);
 
-    if (!ehModerador && !ehAutorResposta) {
-      throw new Error('Você só tem permissão para editar suas próprias respostas.');
+    if (!ehAutorResposta) {
+      throw new Error('Só o autor pode editar ou excluir este conteúdo. Use Ocultar para moderar.');
     }
 
     resposta.texto = txt;
@@ -962,7 +960,7 @@
 
   /**
    * Exclui uma resposta existente.
-   * Regras de permissão: Usuário comum remove apenas a sua própria resposta; moderador pode excluir qualquer resposta.
+   * Regras de permissão: Apenas o autor da própria resposta pode excluí-la (moderador não exclui conteúdo alheio).
    * 
    * @param {string} respostaId 
    * @returns {Promise<{sucesso: boolean, id: string}>}
@@ -986,11 +984,10 @@
     }
 
     const resposta = respostas[index];
-    const ehModerador = usuario.papel === 'moderador';
     const ehAutorResposta = ehMesmoAutor(usuario, resposta.autor);
 
-    if (!ehModerador && !ehAutorResposta) {
-      throw new Error('Você só tem permissão para excluir suas próprias respostas.');
+    if (!ehAutorResposta) {
+      throw new Error('Só o autor pode editar ou excluir este conteúdo. Use Ocultar para moderar.');
     }
 
     respostas.splice(index, 1);

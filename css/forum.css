@@ -1906,6 +1906,17 @@
   border-color: #166534;
 }
 
+/* Ajuste do espaçamento inferior do cartão sem a folhagem decorativa */
+.card {
+  padding-bottom: clamp(24px, 3.6vw, 44px);
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding-bottom: 24px;
+  }
+}
+
 @media (max-width: 680px) {
   .mod-pinned-row {
     flex-direction: column;
