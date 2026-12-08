@@ -105,6 +105,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // Verifica se o usuário atual é o autor do item
+  function ehMesmoAutor(usuario, autorItem) {
+    if (!usuario || !autorItem) return false;
+    if (usuario.id && autorItem.id && usuario.id === autorItem.id) return true;
+    if (usuario.nome && autorItem.nome && usuario.nome.trim().toLowerCase() === autorItem.nome.trim().toLowerCase()) return true;
+    return false;
+  }
+
   /* ==========================================================================
      GERENCIAMENTO DE PERFIL (SIMULADOR DE LOGIN)
      ========================================================================== */
@@ -195,6 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       renderizarPerfilAtivo();
       await atualizarFiltrosERenderizar();
+      if (window.atualizarMenuModeracao) await window.atualizarMenuModeracao();
       anunciar(`Perfil alternado para ${usuario.nome} (${usuario.papel}).`);
     } catch (err) {
       console.error('Erro ao trocar perfil:', err);
@@ -222,6 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         statusAtivo = 'todos';
         
         await atualizarFiltrosERenderizar();
+        if (window.atualizarMenuModeracao) await window.atualizarMenuModeracao();
         anunciar('Dados originais de demonstração restaurados com sucesso.');
       } catch (err) {
         console.error('Erro ao resetar dados:', err);
@@ -283,7 +293,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const opcoesStatus = [
         { id: 'todos', label: 'Todos os status' },
         { id: 'aberta', label: 'Abertas' },
-        { id: 'respondida', label: 'Respondidas' }
+        { id: 'respondida', label: 'Respondidas' },
+        { id: 'verificada', label: 'Com resposta verificada' }
       ];
 
       // Ocultas só aparecem para moderador
@@ -302,9 +313,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const countSpan = document.createElement('span');
         countSpan.className = 'chip-count';
-        const total = opt.id === 'todos'
-          ? basePerguntas.length
-          : basePerguntas.filter(p => p.status === opt.id).length;
+        let total = 0;
+        if (opt.id === 'todos') {
+          total = basePerguntas.length;
+        } else if (opt.id === 'verificada') {
+          total = basePerguntas.filter(p => p.temVerificada).length;
+        } else {
+          total = basePerguntas.filter(p => p.status === opt.id).length;
+        }
         countSpan.textContent = String(total);
 
         btn.appendChild(labelSpan);
@@ -324,10 +340,152 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   /* ==========================================================================
-     CONSTRUÇÃO DO CARD DE PERGUNTA (SEGURANÇA COM textContent)
+     CONSTRUÇÃO DO CARD DE PERGUNTA E DENÚNCIA (SEGURANÇA COM textContent)
      ========================================================================== */
 
-  function criarCardPergunta(pergunta) {
+  function criarBoxFormularioDenuncia({ tipo, itemId, onSuccess, onCancel }) {
+    const box = document.createElement('div');
+    box.className = 'report-form-box';
+
+    const titleEl = document.createElement('h4');
+    titleEl.textContent = tipo === 'pergunta' ? 'Denunciar esta pergunta' : 'Denunciar esta resposta';
+    box.appendChild(titleEl);
+
+    const descEl = document.createElement('p');
+    descEl.className = 'report-desc';
+    descEl.textContent = 'Selecione o motivo da denúncia para análise da moderação:';
+    box.appendChild(descEl);
+
+    const form = document.createElement('form');
+    form.noValidate = true;
+
+    const motivos = [
+      { id: 'ofensivo', label: 'Conteúdo ofensivo ou desrespeitoso' },
+      { id: 'dados_sigilosos', label: 'Dados pessoais ou sigilosos' },
+      { id: 'spam', label: 'Spam ou propaganda indevida' },
+      { id: 'fora_do_tema', label: 'Fora do tema do SEI Bahia' },
+      { id: 'outro', label: 'Outro motivo' }
+    ];
+
+    const radiosGroup = document.createElement('div');
+    radiosGroup.className = 'report-radios-list';
+
+    const groupName = `motivo-denuncia-${tipo}-${itemId}`;
+
+    motivos.forEach((m, idx) => {
+      const label = document.createElement('label');
+      label.className = 'report-radio-label';
+
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = groupName;
+      radio.value = m.id;
+      if (idx === 0) radio.checked = true;
+
+      const spanText = document.createElement('span');
+      spanText.textContent = m.label;
+
+      label.appendChild(radio);
+      label.appendChild(spanText);
+      radiosGroup.appendChild(label);
+    });
+    form.appendChild(radiosGroup);
+
+    // Campo detalhe
+    const detalheGroup = document.createElement('div');
+    detalheGroup.className = 'form-group report-detail-group';
+
+    const detalheLabel = document.createElement('label');
+    detalheLabel.htmlFor = `detalhe-input-${tipo}-${itemId}`;
+    detalheLabel.textContent = 'Detalhamento (obrigatório se selecionado "Outro motivo"):';
+
+    const detalheTextarea = document.createElement('textarea');
+    detalheTextarea.id = `detalhe-input-${tipo}-${itemId}`;
+    detalheTextarea.rows = 2;
+    detalheTextarea.maxLength = 300;
+    detalheTextarea.placeholder = 'Explique o motivo em até 300 caracteres...';
+
+    const detalheCounter = document.createElement('div');
+    detalheCounter.className = 'char-counter';
+    const detalheCountSpan = document.createElement('span');
+    detalheCountSpan.textContent = '0';
+    detalheCounter.appendChild(detalheCountSpan);
+    detalheCounter.appendChild(document.createTextNode(' / 300 caracteres'));
+
+    detalheTextarea.addEventListener('input', () => {
+      detalheCountSpan.textContent = String(detalheTextarea.value.length);
+    });
+
+    detalheGroup.appendChild(detalheLabel);
+    detalheGroup.appendChild(detalheTextarea);
+    detalheGroup.appendChild(detalheCounter);
+    form.appendChild(detalheGroup);
+
+    // Erro
+    const errorBox = document.createElement('div');
+    errorBox.className = 'form-error';
+    errorBox.hidden = true;
+    errorBox.setAttribute('role', 'alert');
+    errorBox.setAttribute('aria-live', 'polite');
+    form.appendChild(errorBox);
+
+    // Ações
+    const actions = document.createElement('div');
+    actions.className = 'form-actions';
+
+    const btnSubmit = document.createElement('button');
+    btnSubmit.type = 'submit';
+    btnSubmit.className = 'btn-submit';
+    btnSubmit.textContent = 'Enviar denúncia';
+
+    const btnCancel = document.createElement('button');
+    btnCancel.type = 'button';
+    btnCancel.className = 'btn-cancel';
+    btnCancel.textContent = 'Cancelar';
+
+    btnCancel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (onCancel) onCancel();
+    });
+
+    actions.appendChild(btnSubmit);
+    actions.appendChild(btnCancel);
+    form.appendChild(actions);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      errorBox.hidden = true;
+      errorBox.textContent = '';
+
+      const checkedRadio = form.querySelector(`input[name="${groupName}"]:checked`);
+      const motivo = checkedRadio ? checkedRadio.value : 'outro';
+      const detalhe = detalheTextarea.value.trim();
+
+      if (motivo === 'outro' && !detalhe) {
+        errorBox.hidden = false;
+        errorBox.textContent = 'O detalhamento é obrigatório quando o motivo for "Outro".';
+        detalheTextarea.focus();
+        return;
+      }
+
+      try {
+        btnSubmit.disabled = true;
+        await api.denunciar({ tipo, itemId, motivo, detalhe });
+        anunciar('Denúncia enviada. Obrigado.');
+        if (onSuccess) onSuccess();
+      } catch (err) {
+        errorBox.hidden = false;
+        errorBox.textContent = err.message || 'Erro ao enviar a denúncia.';
+        btnSubmit.disabled = false;
+      }
+    });
+
+    box.appendChild(form);
+    return box;
+  }
+
+  function criarCardPergunta(pergunta, idsDenunciados) {
     const card = document.createElement('article');
     card.className = 'forum-card';
     card.id = `card-${pergunta.id}`;
@@ -381,6 +539,63 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     cardHeader.appendChild(badgesWrap);
 
+    // Ações do cabeçalho: Denúncia e Moderação
+    const headerActions = document.createElement('div');
+    headerActions.className = 'card-header-actions';
+    headerActions.style.display = 'inline-flex';
+    headerActions.style.alignItems = 'center';
+    headerActions.style.gap = '8px';
+
+    // Container do formulário de denúncia (abre dentro do card)
+    const reportBoxWrap = document.createElement('div');
+    reportBoxWrap.className = 'report-form-container';
+    reportBoxWrap.hidden = true;
+
+    // Botão Denunciar: criado só para quem pode denunciar (usuário/moderador e não autor)
+    const podeDenunciar = usuario.papel !== 'visitante' && !ehMesmoAutor(usuario, pergunta.autor);
+    if (podeDenunciar) {
+      const jaReportou = idsDenunciados && idsDenunciados.has(`pergunta:${pergunta.id}`);
+      const btnDenunciar = document.createElement('button');
+      btnDenunciar.type = 'button';
+      btnDenunciar.className = 'btn-report' + (jaReportou ? ' is-reported' : '');
+      btnDenunciar.textContent = jaReportou ? '🚩 Denunciado' : '🚩 Denunciar';
+      btnDenunciar.disabled = !!jaReportou;
+      btnDenunciar.setAttribute('aria-label', jaReportou ? 'Esta pergunta já foi denunciada por você' : 'Denunciar esta pergunta');
+
+      btnDenunciar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const abrindo = reportBoxWrap.hidden;
+        if (abrindo) {
+          reportBoxWrap.hidden = false;
+          reportBoxWrap.innerHTML = '';
+          const formBox = criarBoxFormularioDenuncia({
+            tipo: 'pergunta',
+            itemId: pergunta.id,
+            onSuccess: () => {
+              if (idsDenunciados) idsDenunciados.add(`pergunta:${pergunta.id}`);
+              btnDenunciar.textContent = '🚩 Denunciado';
+              btnDenunciar.disabled = true;
+              btnDenunciar.classList.add('is-reported');
+              reportBoxWrap.hidden = true;
+              reportBoxWrap.innerHTML = '';
+              if (window.atualizarMenuModeracao) window.atualizarMenuModeracao();
+            },
+            onCancel: () => {
+              reportBoxWrap.hidden = true;
+              reportBoxWrap.innerHTML = '';
+              btnDenunciar.focus();
+            }
+          });
+          reportBoxWrap.appendChild(formBox);
+        } else {
+          reportBoxWrap.hidden = true;
+          reportBoxWrap.innerHTML = '';
+        }
+      });
+
+      headerActions.appendChild(btnDenunciar);
+    }
+
     // Controles de Moderação rápidos para o Moderador
     if (usuario.papel === 'moderador') {
       const modActions = document.createElement('div');
@@ -400,7 +615,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       modActions.appendChild(btnFixar);
 
-      // Ocultar / Mostrar
+      // Ocultar / Mostrar com motivo
       const btnOcultar = document.createElement('button');
       btnOcultar.type = 'button';
       btnOcultar.className = 'btn-mod';
@@ -409,7 +624,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       btnOcultar.addEventListener('click', async (e) => {
         e.stopPropagation();
         const acao = pergunta.status === 'oculta' ? 'mostrar' : 'ocultar';
-        await api.moderarItem('pergunta', pergunta.id, acao);
+        let motivo = '';
+        if (acao === 'ocultar') {
+          const respPrompt = window.prompt(
+            'Motivo da ocultação desta pergunta:',
+            'Conteúdo em desacordo com as diretrizes do fórum'
+          );
+          if (respPrompt === null) return;
+          motivo = respPrompt.trim() || 'Ocultado pela moderação';
+        }
+        await api.moderarItem('pergunta', pergunta.id, acao, motivo);
         anunciar(acao === 'mostrar' ? 'Pergunta tornada pública.' : 'Pergunta ocultada.');
         await atualizarFiltrosERenderizar();
       });
@@ -431,10 +655,31 @@ document.addEventListener('DOMContentLoaded', async () => {
         modActions.appendChild(btnResolver);
       }
 
-      cardHeader.appendChild(modActions);
+      headerActions.appendChild(modActions);
     }
 
+    cardHeader.appendChild(headerActions);
     card.appendChild(cardHeader);
+
+    // Faixa de Conteúdo Oculto (para o autor e para o moderador)
+    if (pergunta.status === 'oculta') {
+      const bannerOculto = document.createElement('div');
+      bannerOculto.className = 'banner-item-oculto';
+      bannerOculto.setAttribute('role', 'alert');
+      const bannerIcon = document.createElement('span');
+      bannerIcon.setAttribute('aria-hidden', 'true');
+      bannerIcon.textContent = '🚫 ';
+      const bannerStrong = document.createElement('strong');
+      bannerStrong.textContent = 'Ocultado pela moderação: ';
+      const bannerMotivo = document.createElement('span');
+      bannerMotivo.textContent = pergunta.motivoOcultacao || 'Conteúdo em moderação.';
+      bannerOculto.appendChild(bannerIcon);
+      bannerOculto.appendChild(bannerStrong);
+      bannerOculto.appendChild(bannerMotivo);
+      card.appendChild(bannerOculto);
+    }
+
+    card.appendChild(reportBoxWrap);
 
     // Título da Pergunta (Link para a página da pergunta)
     const titleEl = document.createElement('h3');
@@ -522,10 +767,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     card.appendChild(cardFooter);
 
-    // Tornar todo o cartão clicável para a página da pergunta
+    // Tornar todo o cartão clicável para a página da pergunta (exceto botões, links e formulários de denúncia)
     card.style.cursor = 'pointer';
     card.addEventListener('click', (e) => {
-      if (e.target.closest('button, a')) return;
+      if (e.target.closest('button, a, form, input, textarea, label, .report-form-box')) return;
       window.location.href = `pergunta.html?id=${encodeURIComponent(pergunta.id)}`;
     });
 
@@ -538,6 +783,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function atualizarFiltrosERenderizar() {
     await renderizarChips();
+
+    const idsDenunciados = await api.listarIdsDenunciadosPorMim();
 
     perguntasCarregadas = await api.listarPerguntas({
       busca: termoBusca,
@@ -569,7 +816,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Renderiza cada Card
     perguntasCarregadas.forEach(p => {
-      const card = criarCardPergunta(p);
+      const card = criarCardPergunta(p, idsDenunciados);
       listaPerguntas.appendChild(card);
     });
   }

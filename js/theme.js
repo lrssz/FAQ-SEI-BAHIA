@@ -42,14 +42,85 @@
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 
+  let menuUpdateSeq = 0;
+
+  async function atualizarMenuModeracao() {
+    const mySeq = ++menuUpdateSeq;
+    const nav = document.querySelector('header nav');
+    const api = window.SeiAPI || window.SEIForumAPI;
+    if (!nav || !api || typeof api.usuarioAtual !== 'function') return;
+
+    try {
+      const usuario = await api.usuarioAtual();
+      if (mySeq !== menuUpdateSeq) return;
+
+      const existentes = nav.querySelectorAll('a[data-nav-moderacao="true"]');
+      if (!usuario || usuario.papel !== 'moderador') {
+        existentes.forEach(el => el.remove());
+        return;
+      }
+
+      const pendentes = await api.listarDenuncias({ status: 'pendente' });
+      if (mySeq !== menuUpdateSeq) return;
+
+      const count = Array.isArray(pendentes) ? pendentes.length : 0;
+      let link = nav.querySelector('a[data-nav-moderacao="true"]');
+
+      // Remove eventuais duplicatas de segurança
+      const todosLinks = nav.querySelectorAll('a[data-nav-moderacao="true"]');
+      for (let i = 1; i < todosLinks.length; i++) {
+        todosLinks[i].remove();
+      }
+
+      if (!link) {
+        link = document.createElement('a');
+        link.href = 'moderacao.html';
+        link.dataset.navModeracao = 'true';
+        link.className = 'nav-mod-link';
+
+        const path = window.location.pathname || '';
+        if (path.endsWith('/moderacao.html') || path.endsWith('moderacao.html')) {
+          link.setAttribute('aria-current', 'page');
+        }
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = 'MODERAÇÃO';
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'nav-mod-badge';
+        badgeSpan.textContent = String(count);
+
+        link.appendChild(labelSpan);
+        link.appendChild(badgeSpan);
+        nav.appendChild(link);
+      } else {
+        const badgeSpan = link.querySelector('.nav-mod-badge');
+        if (badgeSpan) {
+          badgeSpan.textContent = String(count);
+        }
+      }
+
+      link.setAttribute(
+        'aria-label',
+        count === 1 ? 'Moderação (1 denúncia pendente)' : `Moderação (${count} denúncias pendentes)`
+      );
+    } catch (e) {
+      const existentes = nav.querySelectorAll('a[data-nav-moderacao="true"]');
+      existentes.forEach(el => el.remove());
+    }
+  }
+
+  window.atualizarMenuModeracao = atualizarMenuModeracao;
+
   // Inicialização
   const temaInicial = obterTemaAtual();
   aplicarTema(temaInicial);
 
-  // Listener para o botão de alternância
+  // Listener para o botão de alternância e atualização do menu de moderação
   document.addEventListener('DOMContentLoaded', () => {
     const themeToggle = document.getElementById('themeToggle');
     atualizarIconeTema(obterTemaAtual());
+    atualizarMenuModeracao();
 
     if (themeToggle) {
       themeToggle.addEventListener('click', () => {

@@ -91,6 +91,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -183,6 +187,32 @@ nav a:hover {
 nav a[aria-current="page"] {
   color: var(--accent);
   border-bottom-color: var(--accent);
+}
+
+.nav-mod-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.nav-mod-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font: 700 10px 'Poppins', sans-serif;
+  line-height: 1;
+}
+
+:root[data-theme="dark"] .nav-mod-badge {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 .header-actions {

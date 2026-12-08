@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/forum.css">
   <style>
     /* Estilos Específicos da Página de Pergunta (Protótipo SEI Bahia) */
     .pergunta-main {
@@ -429,6 +430,10 @@
       animation: fadeIn 0.25s ease-out;
     }
 
+    .inline-edit-box[hidden] {
+      display: none !important;
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(-6px); }
       to { opacity: 1; transform: translateY(0); }
@@ -575,18 +580,29 @@
       position: relative;
     }
 
-    .response-card.response-accepted {
+    .response-card.response-verified {
       border-color: #16a34a;
       border-left: 6px solid #16a34a;
       background: var(--badge-bg);
       box-shadow: 0 6px 20px rgba(22, 163, 74, 0.09);
     }
 
-    :root[data-theme="dark"] .response-card.response-accepted {
+    :root[data-theme="dark"] .response-card.response-verified {
       border-color: #22c55e;
       border-left: 6px solid #22c55e;
       background: var(--field);
       box-shadow: 0 6px 20px rgba(34, 197, 94, 0.12);
+    }
+
+    .response-card.response-resolved {
+      border-color: var(--accent);
+      border-left: 6px solid var(--accent);
+      background: var(--badge-bg);
+    }
+
+    .response-card.response-verified.response-resolved {
+      border-left: 6px solid #16a34a;
+      border-color: #16a34a;
     }
 
     .response-card.is-hidden {
@@ -635,24 +651,51 @@
       flex-wrap: wrap;
     }
 
-    .badge-accepted {
+    .badge-seal {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font: 700 11.5px 'Poppins', sans-serif;
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 11.5px;
+      line-height: 1.3;
+    }
+
+    .badge-seal .seal-icon {
+      font-size: 12px;
+    }
+
+    /* Selo Resposta oficial verificada (Verde da paleta, maior destaque) */
+    .badge-seal-verified {
+      font-family: 'Poppins', sans-serif;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: #15803d;
       background: #dcfce7;
       border: 1.5px solid #16a34a;
-      border-radius: 999px;
-      padding: 3px 12px;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.15);
     }
 
-    :root[data-theme="dark"] .badge-accepted {
+    :root[data-theme="dark"] .badge-seal-verified {
       color: #86efac;
       background: #052e16;
       border-color: #22c55e;
+    }
+
+    /* Selo Resolveu minha dúvida (Tom suave, ícone check) */
+    .badge-seal-resolved {
+      font-family: 'Poppins', sans-serif;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--sel);
+      border: 1.5px solid rgba(15, 111, 174, 0.35);
+    }
+
+    :root[data-theme="dark"] .badge-seal-resolved {
+      color: var(--accent);
+      background: var(--sel);
+      border-color: rgba(77, 179, 240, 0.4);
     }
 
     .response-body {
@@ -705,35 +748,92 @@
       border-color: #ef4444;
     }
 
-    .btn-accept-reply {
+    .response-seals-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-seal-action {
       font: 600 12px 'Poppins', sans-serif;
-      color: #15803d;
-      background: var(--card);
-      border: 1.5px solid #16a34a;
       border-radius: 999px;
       padding: 5px 14px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.2s;
+      transition: all 0.2s ease;
+      user-select: none;
     }
 
-    .btn-accept-reply:hover {
+    /* Botão Resposta oficial verificada */
+    .btn-seal-verified {
+      color: #15803d;
+      background: var(--card);
+      border: 1.5px solid #16a34a;
+    }
+
+    .btn-seal-verified:hover {
       background: #16a34a;
       color: #ffffff;
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
     }
 
-    :root[data-theme="dark"] .btn-accept-reply {
+    .btn-seal-verified.is-active {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #15803d;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+    }
+
+    :root[data-theme="dark"] .btn-seal-verified {
       color: #86efac;
       border-color: #22c55e;
     }
 
-    :root[data-theme="dark"] .btn-accept-reply:hover {
+    :root[data-theme="dark"] .btn-seal-verified:hover {
       background: #22c55e;
       color: #052e16;
+    }
+
+    :root[data-theme="dark"] .btn-seal-verified.is-active {
+      background: #22c55e;
+      color: #052e16;
+      border-color: #22c55e;
+    }
+
+    /* Botão Resposta que resolveu a dúvida */
+    .btn-seal-resolved {
+      color: var(--accent);
+      background: var(--card);
+      border: 1.5px solid var(--accent);
+    }
+
+    .btn-seal-resolved:hover {
+      background: var(--accent);
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(15, 111, 174, 0.25);
+    }
+
+    .btn-seal-resolved.is-active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 111, 174, 0.25);
+    }
+
+    :root[data-theme="dark"] .btn-seal-resolved {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    :root[data-theme="dark"] .btn-seal-resolved:hover,
+    :root[data-theme="dark"] .btn-seal-resolved.is-active {
+      background: var(--accent);
+      color: #081c2e;
+      border-color: var(--accent);
     }
 
     .empty-replies-box {
@@ -1022,11 +1122,7 @@
           </div>
 
           <div class="question-header-actions" id="perguntaHeaderActions">
-            <!-- Botão Editar Pergunta (visível para autor e moderador) -->
-            <button type="button" class="btn-action-pill" id="btnEditarPergunta" style="display: none;" aria-expanded="false" aria-controls="formEditarPerguntaWrap">
-              ✏️ Editar pergunta
-            </button>
-            
+            <!-- Botão Editar Pergunta (criado dinamicamente via js/pergunta.js para autor e moderador) -->
             <!-- Ações rápidas de moderação (visíveis para moderador) -->
             <div id="perguntaModActions" style="display: none; align-items: center; gap: 8px;"></div>
           </div>
@@ -1036,41 +1132,8 @@
         <h1 class="question-detail-title" id="perguntaTitulo"></h1>
         <div class="question-detail-text" id="perguntaTexto"></div>
 
-        <!-- Formulário Inline de Edição da Pergunta (Oculto por padrão) -->
-        <div class="inline-edit-box" id="formEditarPerguntaWrap" hidden>
-          <form id="formEditarPergunta" novalidate>
-            <div class="form-group">
-              <label for="editPerguntaTitulo">Título da pergunta <span class="req" aria-hidden="true">*</span></label>
-              <input type="text" id="editPerguntaTitulo" name="titulo" maxlength="120" required aria-describedby="editPerguntaTituloCount">
-              <div class="char-counter"><span id="editPerguntaTituloCount">0</span> / 120 caracteres</div>
-            </div>
-
-            <div class="form-group">
-              <label for="editPerguntaCategoria">Categoria <span class="req" aria-hidden="true">*</span></label>
-              <select id="editPerguntaCategoria" name="categoria" required>
-                <option value="Acesso">Acesso</option>
-                <option value="Processos">Processos</option>
-                <option value="Documentos">Documentos</option>
-                <option value="Blocos">Blocos</option>
-                <option value="Busca">Busca</option>
-                <option value="Usuários externos">Usuários externos</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="editPerguntaTexto">Texto detalhado da dúvida <span class="req" aria-hidden="true">*</span></label>
-              <textarea id="editPerguntaTexto" name="texto" rows="6" maxlength="2000" required aria-describedby="editPerguntaTextoCount"></textarea>
-              <div class="char-counter"><span id="editPerguntaTextoCount">0</span> / 2000 caracteres</div>
-            </div>
-
-            <div class="form-error" id="erroEditarPergunta" hidden role="alert" aria-live="polite"></div>
-
-            <div class="form-actions">
-              <button type="submit" class="btn-submit">Salvar alterações</button>
-              <button type="button" class="btn-cancel" id="btnCancelarEditarPergunta">Cancelar</button>
-            </div>
-          </form>
-        </div>
+        <!-- Container Dinâmico para Formulário de Edição da Pergunta (criado apenas para autor ou moderador) -->
+        <div id="containerEditarPergunta"></div>
 
         <!-- Metadados da Pergunta -->
         <div class="question-meta">
